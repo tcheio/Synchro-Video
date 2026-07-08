@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.work/
+qc_report/
+version-EN/
+version-FR/
+*.mp4
+*.avi
+*.mkv
