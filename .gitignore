@@ -9,3 +9,5 @@ version-FR/
 *.mp4
 *.avi
 *.mkv
+*.upscale_work/
+tools/realesrgan-ncnn-vulkan/

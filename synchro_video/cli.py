@@ -7,7 +7,7 @@ import os
 import sys
 import time
 
-from . import align, config, edl as edl_mod, fingerprint, qc as qc_mod, render as render_mod
+from . import align, config, edl as edl_mod, fingerprint, qc as qc_mod, render as render_mod, upscale as upscale_mod
 from .extract_frames import extract_hash_frames
 from .ffmpeg_utils import resolve_ffmpeg
 from .probe import probe as probe_video
@@ -82,6 +82,24 @@ def cmd_qc(args: argparse.Namespace) -> None:
     print(f"Rapport QC: {report_path}")
 
 
+def cmd_upscale(args: argparse.Namespace) -> None:
+    tools = resolve_ffmpeg(args.ffmpeg_dir)
+    realesrgan_tools = upscale_mod.resolve_realesrgan(args.realesrgan_dir)
+
+    def _progress(done: int, total: int) -> None:
+        print(f"  upscale: {done}/{total} frames ({done / total * 100:.1f}%)")
+
+    work_dir = args.work_dir or (os.path.splitext(args.out)[0] + ".upscale_work")
+    t0 = time.time()
+    upscale_mod.upscale_video(
+        realesrgan_tools, tools, args.in_path, args.out, work_dir,
+        target_width=args.width, target_height=args.height, progress_cb=_progress,
+    )
+    print(f"Upscale terminé en {time.time() - t0:.1f}s -> {args.out}")
+    if not args.keep_work_dir:
+        upscale_mod.cleanup_work_dir(work_dir)
+
+
 def cmd_render(args: argparse.Namespace) -> None:
     tools = resolve_ffmpeg(args.ffmpeg_dir)
     segments = edl_mod.load_json(args.edl)
@@ -150,6 +168,19 @@ def build_parser() -> argparse.ArgumentParser:
     p_qc.add_argument("--out", required=True, help="Dossier de sortie du rapport QC")
     _add_common_ffmpeg_args(p_qc)
     p_qc.set_defaults(func=cmd_qc)
+
+    p_upscale = sub.add_parser(
+        "upscale", help="Générer un master EN upscalé par IA (Real-ESRGAN), à utiliser ensuite comme --en"
+    )
+    p_upscale.add_argument("--in", dest="in_path", required=True, help="Fichier EN source (basse résolution)")
+    p_upscale.add_argument("--out", required=True, help="Fichier EN upscalé produit")
+    p_upscale.add_argument("--width", type=int, default=1920)
+    p_upscale.add_argument("--height", type=int, default=1080)
+    p_upscale.add_argument("--work-dir", default=None)
+    p_upscale.add_argument("--keep-work-dir", action="store_true")
+    p_upscale.add_argument("--realesrgan-dir", default=None, help="Dossier contenant realesrgan-ncnn-vulkan.exe + models/")
+    _add_common_ffmpeg_args(p_upscale)
+    p_upscale.set_defaults(func=cmd_upscale)
 
     p_render = sub.add_parser("render", help="Rendre la vidéo finale à partir d'un EDL")
     p_render.add_argument("--edl", required=True)

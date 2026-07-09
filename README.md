@@ -20,6 +20,16 @@ pour le détail de l'algorithme.
   winget install --id=Gyan.FFmpeg -e
   ```
   Redémarrez le terminal après l'installation pour que le `PATH` soit à jour.
+- **realesrgan-ncnn-vulkan** (uniquement pour la commande `upscale`, optionnelle) —
+  binaire + modèles à placer dans `tools/realesrgan-ncnn-vulkan/` (non versionné,
+  ~50 Mo) :
+  ```
+  curl -L -o tools/realesrgan-ncnn-vulkan.zip https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-windows.zip
+  ```
+  puis dézipper dans `tools/realesrgan-ncnn-vulkan/` (le dossier doit contenir
+  directement `realesrgan-ncnn-vulkan.exe` et un sous-dossier `models/`). Nécessite
+  un GPU compatible Vulkan ; sans lui, `align`/`qc`/`render`/`run`/`gui`
+  fonctionnent normalement.
 
 ## Installation
 
@@ -103,6 +113,27 @@ pas relus avant le rendu) :
 ```
 python -m synchro_video run --en "version-EN/episode.mp4" --fr "version-FR/episode.avi" --out episode_final.mp4
 ```
+
+### Upscale IA du fichier EN (optionnel, avant `align`)
+
+La vidéo EN est parfois en 720p alors que la cible de livraison est du 1080p.
+`upscale` produit un master EN en 1080p dont le détail est reconstruit par IA
+(Real-ESRGAN, modèle anime), pas juste redimensionné — les lignes restent
+nettes au lieu d'être floues :
+
+```
+python -m synchro_video upscale --in "version-EN/episode.mp4" --out "version-EN/episode_1080p.mp4"
+```
+
+Utilisez ensuite ce fichier comme `--en` pour `align`/`run` (l'alignement peut
+aussi tourner directement sur le fichier basse résolution d'origine — les
+timestamps sont identiques, seule la finesse de l'image change — puis vous ne
+pointez `render`/`run` que sur le fichier upscalé pour le rendu final).
+
+Compter environ 1h-1h30 pour un épisode de 20-25 minutes sur un GPU récent
+(traitement image par image). L'espace disque temporaire est traité par lots
+bornés (`--work-dir`, nettoyé automatiquement sauf `--keep-work-dir`) pour ne
+jamais retenir tout l'épisode upscalé sur le disque en même temps.
 
 ### Interface graphique
 

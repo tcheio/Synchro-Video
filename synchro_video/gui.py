@@ -20,7 +20,9 @@ from . import config
 from . import edl as edl_mod
 from . import qc as qc_mod
 from . import render as render_mod
+from . import upscale as upscale_mod
 from .ffmpeg_utils import resolve_ffmpeg
+from .probe import probe as probe_video
 
 
 class _QueueWriter(io.TextIOBase):
@@ -48,6 +50,7 @@ class App:
         self.fr_path = tk.StringVar()
         self.out_path = tk.StringVar()
         self.cut_gaps = tk.BooleanVar(value=False)
+        self.upscale_en = tk.BooleanVar(value=False)
 
         self._log_queue: "queue.Queue[str]" = queue.Queue()
         self._running = False
@@ -80,6 +83,11 @@ class App:
             options,
             text="Couper les segments sans correspondance EN (outro/interludes) au lieu de figer une image",
             variable=self.cut_gaps,
+        ).pack(anchor="w")
+        ttk.Checkbutton(
+            options,
+            text="Upscale IA du fichier EN vers 1080p avant le rendu (Real-ESRGAN — ajoute ~1h/épisode, nécessite un GPU compatible Vulkan)",
+            variable=self.upscale_en,
         ).pack(anchor="w")
 
         actions = ttk.Frame(self.root)
@@ -135,22 +143,28 @@ class App:
         self.log_text.configure(state="disabled")
 
         thread = threading.Thread(
-            target=self._run_pipeline, args=(en, fr, out, self.cut_gaps.get()), daemon=True,
+            target=self._run_pipeline,
+            args=(en, fr, out, self.cut_gaps.get(), self.upscale_en.get()),
+            daemon=True,
         )
         thread.start()
 
-    def _run_pipeline(self, en: str, fr: str, out: str, cut_gaps: bool) -> None:
+    def _run_pipeline(self, en: str, fr: str, out: str, cut_gaps: bool, upscale_en: bool) -> None:
         writer = _QueueWriter(self._log_queue)
         try:
             with contextlib.redirect_stdout(writer):
                 tools = resolve_ffmpeg(None)
+                base = os.path.splitext(out)[0]
+
+                # Alignment always runs against the original EN file (fast, and
+                # frame timestamps are unaffected by upscaling) — only the render
+                # step needs the higher-resolution master.
                 segments, en_info, fr_info = cli_mod._compute_edl(
                     tools, en, fr, config.GAP_OPEN, config.GAP_EXTEND, config.SAMPLE_FPS,
                 )
                 if cut_gaps:
                     segments = edl_mod.convert_gaps_to_cuts(segments)
 
-                base = os.path.splitext(out)[0]
                 edl_path = base + ".edl.json"
                 edl_mod.save_json(segments, edl_path)
                 edl_mod.save_csv(segments, base + ".edl.csv")
@@ -159,8 +173,27 @@ class App:
                 report_path = qc_mod.generate(tools, segments, fr, en, qc_dir)
                 print(f"EDL: {edl_path}\nRapport QC: {report_path}")
 
+                render_en_path, render_en_info = en, en_info
+                if upscale_en:
+                    realesrgan_tools = upscale_mod.resolve_realesrgan(None)
+                    upscaled_en_path = base + ".en_upscaled.mp4"
+                    upscale_work_dir = base + ".upscale_work"
+                    print("Upscale IA du fichier EN vers 1080p (peut prendre ~1h)…")
+
+                    def _upscale_progress(done: int, total: int) -> None:
+                        print(f"  upscale: {done}/{total} frames ({done / total * 100:.1f}%)")
+
+                    upscale_mod.upscale_video(
+                        realesrgan_tools, tools, en, upscaled_en_path, upscale_work_dir,
+                        progress_cb=_upscale_progress,
+                    )
+                    upscale_mod.cleanup_work_dir(upscale_work_dir)
+                    print(f"Upscale terminé -> {upscaled_en_path}")
+                    render_en_path = upscaled_en_path
+                    render_en_info = probe_video(tools, upscaled_en_path)
+
                 work_dir = base + ".work"
-                render_mod.render(tools, segments, en, fr, en_info, fr_info, out, work_dir)
+                render_mod.render(tools, segments, render_en_path, fr, render_en_info, fr_info, out, work_dir)
                 render_mod.cleanup_work_dir(work_dir)
                 print(f"Rendu terminé -> {out}")
             self._log_queue.put("__DONE__")

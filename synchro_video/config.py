@@ -26,3 +26,13 @@ SPEEDUP_FLOOR = 0.5      # never speed up EN video by more than 2x (factor floor
 # --- Rendering ---
 RENDER_CRF = 18
 RENDER_PRESET = "medium"
+
+# --- AI upscale (Real-ESRGAN ncnn-vulkan) ---
+UPSCALE_MODEL = "realesr-animevideov3"  # anime-tuned model bundled in tools/realesrgan-ncnn-vulkan/models
+UPSCALE_SCALE = 2                       # model's native upscale ratio (2/3/4); final delivery size is
+                                         # reached by downscaling that output (supersampling, sharper
+                                         # than a direct resize to the target size)
+UPSCALE_CRF = 14                        # lower than RENDER_CRF: this master gets re-encoded again by
+                                         # render's segment extraction, so start from higher quality
+UPSCALE_CHUNK_FRAMES = 500              # frames processed per batch; bounds peak disk usage for the
+                                         # upscaled (much larger) intermediate PNGs
