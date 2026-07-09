@@ -162,6 +162,18 @@ def _to_native(value):
     return value
 
 
+def convert_gaps_to_cuts(segments: list[Segment]) -> list[Segment]:
+    """Turn every "freeze" segment into a "cut": drop the frozen EN filler frame and
+    the corresponding FR audio range entirely, instead of holding a still EN frame
+    under the untouched FR audio. Opt-in (CLI `--cut-gaps` / GUI checkbox) — the
+    default policy produced by build_segments stays "freeze"."""
+    for seg in segments:
+        if seg.kind == "freeze":
+            seg.kind = "cut"
+            seg.freeze_source_time = None
+    return segments
+
+
 def snap_to_duration(segments: list[Segment], total_duration: float) -> list[Segment]:
     """Adjust the last segment's end to exactly match the true (probed) FR audio
     duration, absorbing the small mismatch between the sample-count-derived

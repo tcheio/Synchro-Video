@@ -104,6 +104,31 @@ pas relus avant le rendu) :
 python -m synchro_video run --en "version-EN/episode.mp4" --fr "version-FR/episode.avi" --out episode_final.mp4
 ```
 
+### Interface graphique
+
+```
+python -m synchro_video gui
+```
+
+Ouvre une fenêtre (Tkinter, aucune dépendance à installer) permettant de
+choisir les fichiers EN/FR et le chemin de sortie, puis de lancer l'équivalent
+de `run` en un clic. Le journal de progression s'affiche dans la fenêtre.
+
+### Segments sans correspondance EN (`--cut-gaps`)
+
+Par défaut, un passage FR sans aucune scène EN correspondante (ex : un
+interlude ou l'outro absent du montage EN) est comblé par une image EN figée
+pendant que l'audio FR continue de jouer normalement (segment `freeze`) —
+l'audio FR n'est jamais coupé.
+
+Avec `--cut-gaps` (sur `render`/`run`, ou la case à cocher correspondante
+dans la GUI), ces passages sont au contraire **retirés entièrement** du
+rendu final (vidéo ET audio FR) plutôt que comblés :
+
+```
+python -m synchro_video run --en "..." --fr "..." --out episode_final.mp4 --cut-gaps
+```
+
 ## Réglages
 
 Les constantes par défaut (calibrées sur un épisode réel de test) sont dans

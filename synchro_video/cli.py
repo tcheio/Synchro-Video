@@ -85,6 +85,8 @@ def cmd_qc(args: argparse.Namespace) -> None:
 def cmd_render(args: argparse.Namespace) -> None:
     tools = resolve_ffmpeg(args.ffmpeg_dir)
     segments = edl_mod.load_json(args.edl)
+    if args.cut_gaps:
+        segments = edl_mod.convert_gaps_to_cuts(segments)
     en_info = probe_video(tools, args.en)
     fr_info = probe_video(tools, args.fr)
 
@@ -101,6 +103,8 @@ def cmd_run(args: argparse.Namespace) -> None:
     segments, en_info, fr_info = _compute_edl(
         tools, args.en, args.fr, args.gap_open, args.gap_extend, args.sample_fps
     )
+    if args.cut_gaps:
+        segments = edl_mod.convert_gaps_to_cuts(segments)
 
     base = os.path.splitext(args.out)[0]
     edl_path = base + ".edl.json"
@@ -154,6 +158,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_render.add_argument("--out", required=True)
     p_render.add_argument("--work-dir", default=None)
     p_render.add_argument("--keep-work-dir", action="store_true")
+    p_render.add_argument(
+        "--cut-gaps", action="store_true",
+        help="Couper (vidéo + audio FR) les segments sans correspondance EN au lieu de figer une image",
+    )
     _add_common_ffmpeg_args(p_render)
     p_render.set_defaults(func=cmd_render)
 
@@ -166,10 +174,22 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--gap-extend", type=float, default=config.GAP_EXTEND)
     p_run.add_argument("--work-dir", default=None)
     p_run.add_argument("--keep-work-dir", action="store_true")
+    p_run.add_argument(
+        "--cut-gaps", action="store_true",
+        help="Couper (vidéo + audio FR) les segments sans correspondance EN au lieu de figer une image",
+    )
     _add_common_ffmpeg_args(p_run)
     p_run.set_defaults(func=cmd_run)
 
+    p_gui = sub.add_parser("gui", help="Lancer l'interface graphique")
+    p_gui.set_defaults(func=cmd_gui)
+
     return parser
+
+
+def cmd_gui(args: argparse.Namespace) -> None:
+    from .gui import launch
+    launch()
 
 
 def main(argv: list[str] | None = None) -> int:
