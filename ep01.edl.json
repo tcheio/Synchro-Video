@@ -20,13 +20,13 @@
     "flagged": false
   },
   {
-    "kind": "freeze",
+    "kind": "cut",
     "fr_start": 353.0,
     "fr_end": 357.2,
     "en_start": null,
     "en_end": null,
     "factor": null,
-    "freeze_source_time": 353.0,
+    "freeze_source_time": null,
     "flagged": false
   },
   {
@@ -50,13 +50,13 @@
     "flagged": false
   },
   {
-    "kind": "freeze",
+    "kind": "cut",
     "fr_start": 1090.6,
     "fr_end": 1094.8,
     "en_start": null,
     "en_end": null,
     "factor": null,
-    "freeze_source_time": 1101.6,
+    "freeze_source_time": null,
     "flagged": false
   },
   {
@@ -80,13 +80,13 @@
     "flagged": false
   },
   {
-    "kind": "freeze",
+    "kind": "cut",
     "fr_start": 1309.6,
     "fr_end": 1348.08,
     "en_start": null,
     "en_end": null,
     "factor": null,
-    "freeze_source_time": 1315.8,
+    "freeze_source_time": null,
     "flagged": false
   }
 ]

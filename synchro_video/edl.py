@@ -12,14 +12,17 @@ from . import config
 
 @dataclass
 class Segment:
-    kind: str  # "match" | "freeze"
+    kind: str  # "match" | "freeze" | "cut"
     fr_start: float
     fr_end: float
-    en_start: float | None = None   # None for freeze segments (no EN footage consumed)
+    en_start: float | None = None   # None for freeze/cut segments (no EN footage consumed)
     en_end: float | None = None
     factor: float | None = None     # only for match segments (setpts speed factor)
     freeze_source_time: float | None = None  # only for freeze segments (EN timestamp to hold)
     flagged: bool = False           # aggressive stretch (>SOFT_STRETCH_CAP) or hard-capped split
+    # "cut" segments are never emitted by build_segments (auto behavior stays "freeze" for
+    # gaps with no EN correspondence). They're a manual EDL edit: both the EN filler frame
+    # and the FR audio for [fr_start, fr_end) are dropped entirely from the render.
 
     @property
     def fr_duration(self) -> float:
